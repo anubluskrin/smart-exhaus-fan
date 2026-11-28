@@ -246,38 +246,28 @@ class _DashboardPageState extends State<DashboardPage> {
                 _standbyBanner(),
                 const SizedBox(height: 16),
               ],
-              Row(
-                children: [
-                  Expanded(child: _fanCard(s)),
-                  const SizedBox(width: 12),
-                  Expanded(child: _infoCard(s)),
-                ],
+              IntrinsicHeight(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Expanded(
+                      flex: 7,
+                      child: _fanCard(s, mode, !power || standby || smoke),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(flex: 5, child: _airCard(s)),
+                  ],
+                ),
               ),
-              const SizedBox(height: 16),
-              _airCard(s),
-              const SizedBox(height: 16),
+              const SizedBox(height: 12),
               IgnorePointer(
                 ignoring: !power,
                 child: Opacity(
                   opacity: power ? 1 : 0.4,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      _modeSelector(mode),
-                      if (mode == 'manual') ...[
-                        const SizedBox(height: 16),
-                        IgnorePointer(
-                          ignoring: standby || smoke,
-                          child: Opacity(
-                            opacity: (standby || smoke) ? 0.4 : 1,
-                            child: _speedCard(),
-                          ),
-                        ),
-                      ],
-                    ],
-                  ),
+                  child: _modeSelector(mode),
                 ),
               ),
+            
 
               if (_error != null)
                 Padding(
@@ -301,7 +291,7 @@ class _DashboardPageState extends State<DashboardPage> {
         child: GestureDetector(
           onTap: () => _setMode(value),
           child: Container(
-            padding: const EdgeInsets.symmetric(vertical: 14),
+            padding: const EdgeInsets.symmetric(vertical: 10),
             alignment: Alignment.center,
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(10),
@@ -334,37 +324,7 @@ class _DashboardPageState extends State<DashboardPage> {
     );
   }
 
-  Widget _speedCard() {
-    return _card(
-      Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              const Text('Kecepatan manual', style: TextStyle(fontSize: 15)),
-              Text(
-                '${_manualSpeed.round()} %',
-                style: const TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w700,
-                  color: kAccent,
-                ),
-              ),
-            ],
-          ),
-          Slider(
-            value: _manualSpeed,
-            min: 0,
-            max: 100,
-            divisions: 20,
-            onChanged: (v) => setState(() => _manualSpeed = v),
-            onChangeEnd: _sendSpeed,
-          ),
-        ],
-      ),
-    );
-  }
+
 
     Widget _powerButton(bool on) {
     const dark = Color(0xFF08213F);
@@ -487,7 +447,7 @@ class _DashboardPageState extends State<DashboardPage> {
     );
   }
 
-  Widget _airCard(FanStatus? s) {
+   Widget _airCard(FanStatus? s) {
     String label;
     Color color;
     if (s == null) {
@@ -504,38 +464,59 @@ class _DashboardPageState extends State<DashboardPage> {
       color = const Color(0xFF4ADE80);
     }
     return _card(
-      Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text('Kualitas udara',
-                    style: TextStyle(fontSize: 13, color: kMuted)),
-                const SizedBox(height: 4),
+          Row(
+            children: [
+              const Expanded(
+                child: Text(
+                  'Kualitas udara',
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: 13, color: kMuted),
+                ),
+              ),
+              if (s != null && s.smokeReady)
                 Text(
+                  '+${s.smoke}',
+                  style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                    color: kAccent,
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Padding(
+                padding: const EdgeInsets.only(top: 7),
+                child: Container(
+                  width: 9,
+                  height: 9,
+                  decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+                ),
+              ),
+              const SizedBox(width: 7),
+              Expanded(
+                child: Text(
                   label,
                   style: TextStyle(
-                    fontSize: 20,
+                    fontSize: 18,
                     fontWeight: FontWeight.w700,
                     color: color,
                   ),
                 ),
-                const SizedBox(height: 4),
-                const Text(
-                  'Indikator untuk menyalakan fan, bukan alarm kebakaran.',
-                  style: TextStyle(fontSize: 12, color: kMuted),
-                ),
-              ],
-            ),
+              ),
+            ],
           ),
-          if (s != null && s.smokeReady)
-            Text(
-              '+${s.smoke}',
-              style: const TextStyle(
-                  fontSize: 18, fontWeight: FontWeight.w700, color: kAccent),
-            ),
+          const SizedBox(height: 8),
+          const Text(
+            'Bukan alarm kebakaran',
+            style: TextStyle(fontSize: 11, color: kMuted),
+          ),
         ],
       ),
     );
@@ -555,6 +536,7 @@ class _DashboardPageState extends State<DashboardPage> {
               fontWeight: FontWeight.w600,
             ),
           ),
+          TextSpan(text: s == null ? '' : ' · ${s.lastSeenSec} dtk lalu'),
         ],
       ),
     );
@@ -659,65 +641,89 @@ class _DashboardPageState extends State<DashboardPage> {
     );
   }
 
-  Widget _fanCard(FanStatus? s) {
+  Widget _fanCard(FanStatus? s, String mode, bool locked) {
     final pwm = s?.fanPwm;
+    final manual = mode == 'manual';
     return _card(
       Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text('Kecepatan fan', style: TextStyle(fontSize: 13, color: kMuted)),
-          const SizedBox(height: 4),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              const Text('Kecepatan fan',
+                  style: TextStyle(fontSize: 13, color: kMuted)),
+              if (manual)
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFA9CDFF),
+                    borderRadius: BorderRadius.circular(6),
+                  ),
+                  child: const Text(
+                    'MANUAL',
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      color: Color(0xFF08213F),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 2),
           Text(
-            pwm == null ? '--' : '$pwm %',
+            manual
+                ? '${_manualSpeed.round()} %'
+                : (pwm == null ? '--' : '$pwm %'),
             style: const TextStyle(
               fontSize: 22,
               fontWeight: FontWeight.w700,
               color: kAccent,
             ),
           ),
-          const SizedBox(height: 10),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(4),
-            child: LinearProgressIndicator(
-              value: (pwm ?? 0) / 100,
-              minHeight: 8,
-              backgroundColor: kLine,
-              color: kAccent,
+          const SizedBox(height: 6),
+          if (manual)
+            IgnorePointer(
+              ignoring: locked,
+              child: Opacity(
+                opacity: locked ? 0.4 : 1,
+                child: SliderTheme(
+                  data: SliderTheme.of(context).copyWith(
+                    trackHeight: 4,
+                    overlayShape:
+                        const RoundSliderOverlayShape(overlayRadius: 14),
+                  ),
+                  child: Slider(
+                    value: _manualSpeed,
+                    min: 0,
+                    max: 100,
+                    divisions: 20,
+                    onChanged: (v) => setState(() => _manualSpeed = v),
+                    onChangeEnd: _sendSpeed,
+                  ),
+                ),
+              ),
+            )
+          else
+            Padding(
+              padding: const EdgeInsets.only(top: 10),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(4),
+                child: LinearProgressIndicator(
+                  value: (pwm ?? 0) / 100,
+                  minHeight: 8,
+                  backgroundColor: kLine,
+                  color: kAccent,
+                ),
+              ),
             ),
-          ),
         ],
       ),
     );
   }
 
-  Widget _infoCard(FanStatus? s) {
-    final mode = s?.mode;
-    final modeText = mode == null
-        ? '--'
-        : mode[0].toUpperCase() + mode.substring(1);
-    return _card(
-      Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Text('Mode', style: TextStyle(fontSize: 13, color: kMuted)),
-          const SizedBox(height: 4),
-          Text(
-            modeText,
-            style: const TextStyle(
-              fontSize: 22,
-              fontWeight: FontWeight.w700,
-              color: kAccent,
-            ),
-          ),
-          const SizedBox(height: 10),
-          Text(
-            s == null ? '' : 'Data ${s.lastSeenSec} dtk lalu',
-            style: const TextStyle(fontSize: 13, color: kMuted),
-          ),
-        ],
-      ),
-    );
-  }
 }
 
 
