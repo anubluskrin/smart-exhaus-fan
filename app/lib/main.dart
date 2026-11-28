@@ -10,6 +10,7 @@ import 'stats_page.dart';
 import 'schedules_page.dart';
 import 'settings_page.dart';
 import 'splash_page.dart';
+import 'fan_spinner.dart';
 
 class FanStatus {
   final bool online;
@@ -246,19 +247,9 @@ class _DashboardPageState extends State<DashboardPage> {
                 _standbyBanner(),
                 const SizedBox(height: 16),
               ],
-              IntrinsicHeight(
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Expanded(
-                      flex: 7,
-                      child: _fanCard(s, mode, !power || standby || smoke),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(flex: 5, child: _airCard(s)),
-                  ],
-                ),
-              ),
+              _airCard(s),
+              const SizedBox(height: 10),
+              _fanCard(s, mode, !power || standby || smoke),
               const SizedBox(height: 12),
               IgnorePointer(
                 ignoring: !power,
@@ -447,75 +438,56 @@ class _DashboardPageState extends State<DashboardPage> {
     );
   }
 
-   Widget _airCard(FanStatus? s) {
-    String label;
+    Widget _airCard(FanStatus? s) {
+    String status;
+    String detail;
     Color color;
     if (s == null) {
-      label = '--';
+      status = '--';
+      detail = 'Menunggu data...';
       color = kMuted;
     } else if (!s.smokeReady) {
-      label = 'Sensor memanas';
+      status = 'Pemanasan';
+      detail = 'Sensor sedang pemanasan.';
       color = const Color(0xFFFACC15);
     } else if (s.smokeAlert) {
-      label = 'Asap terdeteksi';
+      status = 'Asap';
+      detail = 'Asap terdeteksi (delta ${s.smoke}).';
       color = const Color(0xFFF87171);
     } else {
-      label = 'Bersih';
+      status = 'Normal';
+      detail = 'Udara bersih (delta ${s.smoke}).';
       color = const Color(0xFF4ADE80);
     }
     return _card(
-      Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      Row(
         children: [
-          Row(
-            children: [
-              const Expanded(
-                child: Text(
+          Container(
+            width: 10,
+            height: 10,
+            decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
                   'Kualitas udara',
-                  overflow: TextOverflow.ellipsis,
                   style: TextStyle(fontSize: 13, color: kMuted),
                 ),
-              ),
-              if (s != null && s.smokeReady)
-                Text(
-                  '+${s.smoke}',
-                  style: const TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w700,
-                    color: kAccent,
-                  ),
-                ),
-            ],
+                const SizedBox(height: 2),
+                Text(detail, style: const TextStyle(fontSize: 14)),
+              ],
+            ),
           ),
-          const SizedBox(height: 4),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Padding(
-                padding: const EdgeInsets.only(top: 7),
-                child: Container(
-                  width: 9,
-                  height: 9,
-                  decoration: BoxDecoration(color: color, shape: BoxShape.circle),
-                ),
-              ),
-              const SizedBox(width: 7),
-              Expanded(
-                child: Text(
-                  label,
-                  style: TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.w700,
-                    color: color,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          const Text(
-            'Bukan alarm kebakaran',
-            style: TextStyle(fontSize: 11, color: kMuted),
+          Text(
+            status,
+            style: TextStyle(
+              fontSize: 14,
+              fontWeight: FontWeight.w700,
+              color: color,
+            ),
           ),
         ],
       ),
@@ -641,84 +613,97 @@ class _DashboardPageState extends State<DashboardPage> {
     );
   }
 
-  Widget _fanCard(FanStatus? s, String mode, bool locked) {
-    final pwm = s?.fanPwm;
+   Widget _fanCard(FanStatus? s, String mode, bool locked) {
+    final pwm = s?.fanPwm ?? 0;
     final manual = mode == 'manual';
+    final shown = manual ? _manualSpeed.round() : pwm;
     return _card(
-      Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      Row(
         children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              const Text('Kecepatan fan',
-                  style: TextStyle(fontSize: 13, color: kMuted)),
-              if (manual)
-                Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFA9CDFF),
-                    borderRadius: BorderRadius.circular(6),
-                  ),
-                  child: const Text(
-                    'MANUAL',
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w700,
-                      color: Color(0xFF08213F),
+          SpinningFan(
+            speed: pwm / 100,
+            size: 40,
+            color: pwm > 0 ? kAccent : kMuted,
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    const Text(
+                      'Kecepatan fan',
+                      style: TextStyle(fontSize: 13, color: kMuted),
+                    ),
+                    if (manual) ...[
+                      const SizedBox(width: 8),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 6, vertical: 2),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFA9CDFF),
+                          borderRadius: BorderRadius.circular(6),
+                        ),
+                        child: const Text(
+                          'MANUAL',
+                          style: TextStyle(
+                            fontSize: 10,
+                            fontWeight: FontWeight.w700,
+                            color: Color(0xFF08213F),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+                if (manual)
+                  IgnorePointer(
+                    ignoring: locked,
+                    child: Opacity(
+                      opacity: locked ? 0.4 : 1,
+                      child: SliderTheme(
+                        data: SliderTheme.of(context).copyWith(
+                          trackHeight: 4,
+                          overlayShape:
+                              const RoundSliderOverlayShape(overlayRadius: 14),
+                        ),
+                        child: Slider(
+                          value: _manualSpeed,
+                          min: 0,
+                          max: 100,
+                          divisions: 20,
+                          onChanged: (v) => setState(() => _manualSpeed = v),
+                          onChangeEnd: _sendSpeed,
+                        ),
+                      ),
+                    ),
+                  )
+                else
+                  Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(4),
+                      child: LinearProgressIndicator(
+                        value: pwm / 100,
+                        minHeight: 8,
+                        backgroundColor: kLine,
+                        color: kAccent,
+                      ),
                     ),
                   ),
-                ),
-            ],
+              ],
+            ),
           ),
-          const SizedBox(height: 2),
+          const SizedBox(width: 12),
           Text(
-            manual
-                ? '${_manualSpeed.round()} %'
-                : (pwm == null ? '--' : '$pwm %'),
+            '$shown %',
             style: const TextStyle(
               fontSize: 22,
               fontWeight: FontWeight.w700,
               color: kAccent,
             ),
           ),
-          const SizedBox(height: 6),
-          if (manual)
-            IgnorePointer(
-              ignoring: locked,
-              child: Opacity(
-                opacity: locked ? 0.4 : 1,
-                child: SliderTheme(
-                  data: SliderTheme.of(context).copyWith(
-                    trackHeight: 4,
-                    overlayShape:
-                        const RoundSliderOverlayShape(overlayRadius: 14),
-                  ),
-                  child: Slider(
-                    value: _manualSpeed,
-                    min: 0,
-                    max: 100,
-                    divisions: 20,
-                    onChanged: (v) => setState(() => _manualSpeed = v),
-                    onChangeEnd: _sendSpeed,
-                  ),
-                ),
-              ),
-            )
-          else
-            Padding(
-              padding: const EdgeInsets.only(top: 10),
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(4),
-                child: LinearProgressIndicator(
-                  value: (pwm ?? 0) / 100,
-                  minHeight: 8,
-                  backgroundColor: kLine,
-                  color: kAccent,
-                ),
-              ),
-            ),
         ],
       ),
     );
